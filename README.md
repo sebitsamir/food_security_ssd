@@ -255,6 +255,10 @@ Run them: `make test lint`, then with the stack running, `make e2e`.
 
 `.github/workflows/ci.yml` runs on every branch push, pull request, and manual dispatch. It checks backend formatting, types and tests; checks the frontend including the state-derived logo geometry; runs the browser smoke walk-through; and builds both Docker images. Production deployment is not configured because this repository has no selected hosting target or deployment credentials.
 
+### Vercel frontend deployment
+
+Vercel hosts the Next.js frontend only; it does not start the FastAPI service or its database. The production API default is `https://food-security-ssd.onrender.com`; set `API_URL` in Vercel Production only if you use a different backend origin. The backend must have PostgreSQL, real boundaries, an active production model, and published forecast records. Check `/readyz` before release. An API can be healthy while showing no risk colors if it has no published forecast periods.
+
 ## Known limits (read before launch)
 
 - **Not verified on Windows:** everything was built and tested on Linux. `dev.ps1` and `build_geo.ps1` were reviewed carefully but never run on a Windows machine. If a step fails, the manual commands above are the fallback, and the Python and Node code itself avoids OS-specific behaviour (UTF-8 is explicit everywhere, BOM-prefixed files load).

@@ -17,8 +17,14 @@ import {
   type RiskResponse,
 } from './schemas';
 
-export const API_BASE = (process.env.API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
-const TIMEOUT_MS = 8_000;
+const DEFAULT_PRODUCTION_API_URL = 'https://food-security-ssd.onrender.com';
+const configuredApiUrl = process.env.API_URL?.trim();
+export const API_BASE = (
+  configuredApiUrl || (process.env.NODE_ENV === 'production' ? DEFAULT_PRODUCTION_API_URL : 'http://localhost:8000')
+).replace(/\/$/, '');
+// Render Free services can take close to a minute to wake after idle time.
+// Vercel page functions are configured with a matching 60s ceiling.
+const TIMEOUT_MS = 55_000;
 /** Dev: always fresh after a geo rebuild. Prod: cache for a day. */
 const GEO_REVALIDATE = process.env.NODE_ENV === 'production' ? 86_400 : 0;
 
