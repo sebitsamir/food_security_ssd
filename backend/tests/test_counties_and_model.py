@@ -1,4 +1,7 @@
 from fastapi.testclient import TestClient
+from sqlalchemy import delete
+
+from app.db.models import Forecast
 
 
 def test_county_list_is_ranked_and_complete(ml_client: TestClient) -> None:
@@ -10,6 +13,16 @@ def test_county_list_is_ranked_and_complete(ml_client: TestClient) -> None:
     assert probs == sorted(probs, reverse=True)
     assert {i["band"] for i in items} <= {"lower", "moderate", "elevated", "high"}
     assert all(i["facts"] for i in items)
+
+
+def test_county_list_without_published_forecasts(client: TestClient) -> None:
+    with client.app.state.session_factory() as session:
+        session.execute(delete(Forecast))
+        session.commit()
+
+    response = client.get("/api/v1/counties")
+    assert response.status_code == 404
+    assert response.json()["title"] == "No forecasts available"
 
 
 def test_period_parameter(ml_client: TestClient) -> None:

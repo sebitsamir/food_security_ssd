@@ -37,8 +37,8 @@ export function parseForm(f: FormState): ParseResult {
   if (!(Number.isInteger(population) && population >= 1 && population <= 50_000_000)) errors.population = 'Enter a population between 1 and 50,000,000.';
   if (!(Number.isInteger(year) && year >= 1990 && year <= 2100)) errors.year = 'Enter a four-digit year.';
   if (!(Number.isFinite(pct) && pct >= 0 && pct <= 100)) errors.pct = 'Enter a value from 0 to 100.';
-  if (!(Number.isFinite(production) && production >= 0)) errors.production = 'Enter 0 or more.';
-  if (!Number.isFinite(gap)) errors.gap = 'Enter a number. Negative is valid.';
+  if (!(Number.isFinite(production) && production >= 0 && production <= 1e9)) errors.production = 'Enter a value from 0 to 1,000,000,000 tonnes.';
+  if (!(Number.isFinite(gap) && gap >= -1e9 && gap <= 1e9)) errors.gap = 'Enter a value from −1,000,000,000 to 1,000,000,000 tonnes.';
   if (Object.keys(errors).length) return { ok: false, errors };
 
   const parsed = PredictionInputSchema.safeParse({

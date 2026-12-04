@@ -1,16 +1,31 @@
-name: ci
+name: CI
+
 on:
-  push: { branches: [main] }
+  push:
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   backend:
     runs-on: ubuntu-latest
-    defaults: { run: { working-directory: backend } }
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements-dev.txt }
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: ruff format --check .
@@ -19,48 +34,81 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
-    defaults: { run: { working-directory: frontend } }
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: npm run check:brand
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-        env: { API_URL: http://localhost:8000 }
+        env:
+          API_URL: http://localhost:8000
+          NEXT_TELEMETRY_DISABLED: "1"
 
   e2e:
     needs: [backend, frontend]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       DATABASE_URL: sqlite:////tmp/e2e.db
       MODELS_DIR: /tmp/e2e_models
       API_URL: http://localhost:8000
+      NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
+        with:
+          python-version: "3.12"
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
-      - run: pip install -r backend/requirements-dev.txt playwright && playwright install --with-deps chromium
-      - run: npm ci && npm run build
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install browser test dependencies
+        run: |
+          pip install -r backend/requirements-dev.txt playwright
+          playwright install --with-deps chromium
+      - name: Build web app
         working-directory: frontend
-      - name: Migrate and seed (synthetic dev data)
+        run: npm ci && npm run build
+      - name: Prepare isolated test database and model
         working-directory: backend
         run: alembic upgrade head && python -m scripts.load_geographies && python -m scripts.seed_dev
-      - name: Start API and web, then run the browser walkthrough
+      - name: Start services and run browser walkthrough
         run: |
-          (cd backend && uvicorn app.main:create_app --factory --port 8000 &) 
+          (cd backend && uvicorn app.main:create_app --factory --port 8000 &)
           (cd frontend && npm start &)
-          for i in $(seq 1 40); do curl -sf localhost:8000/readyz && curl -sf -o /dev/null localhost:3000 && break; sleep 2; done
+          ready=0
+          for i in $(seq 1 40); do
+            if curl -sf localhost:8000/readyz && curl -sf -o /dev/null localhost:3000; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "API or web app did not become ready in time."
+            exit 1
+          fi
           python scripts/e2e_smoke.py
 
   images:
     needs: [backend, frontend]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: docker build ./backend
-      - run: docker build ./frontend
+      - name: Build backend image
+        run: docker build --tag food-security-api:ci ./backend
+      - name: Build frontend image
+        run: docker build --tag food-security-web:ci ./frontend

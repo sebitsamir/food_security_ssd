@@ -4,6 +4,7 @@ from fastapi import APIRouter, Path, Query, Response
 from sqlalchemy import select
 
 from app.api.deps import SessionDep
+from app.core.errors import ProblemError
 from app.db.models import Forecast, ModelVersion
 from app.schemas.counties import CountiesResponse, CountyDetail
 from app.schemas.forecasts import Period
@@ -21,7 +22,13 @@ def _resolve(session: SessionDep, period: str | None) -> str:
         select(Forecast.period).join(ModelVersion, ModelVersion.version == Forecast.model_version)
         .where(ModelVersion.is_active).order_by(Forecast.period.desc()).limit(1)
     )  # fmt: skip
-    return latest or "0000-00"  # unknown -> the service answers 404 "Period not found"
+    if latest is None:
+        raise ProblemError(
+            404,
+            "No forecasts available",
+            "No published forecast period is available.",
+        )
+    return latest
 
 
 @router.get("", response_model=CountiesResponse)

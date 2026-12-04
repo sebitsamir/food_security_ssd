@@ -1,11 +1,9 @@
-
 import csv
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from app.services.competition import MODEL_VERSION
-
 
 CSV_COLUMNS = [
     "ID",

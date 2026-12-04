@@ -1,4 +1,8 @@
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
+
+const appRoot = dirname(fileURLToPath(import.meta.url));
 
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -9,6 +13,7 @@ const securityHeaders = [
 ];
 
 const config: NextConfig = {
+  outputFileTracingRoot: appRoot,
   // 'standalone' (small Docker image) needs symlink rights on Windows, so it is opt-in: the Dockerfile sets it.
   output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   poweredByHeader: false,

@@ -39,7 +39,7 @@ describe('CountiesShell', () => {
     await user.type(screen.getByLabelText('Search county'), 'zzz');
     expect(screen.getByText('No county found')).toBeInTheDocument();
   });
-  it('marks the open county and shows the list OR the detail on phones', () => {
+  it('marks the selected county, and keeps the directory and initial profile available', () => {
     segment = 'S1B';
     const { rerender } = shell();
     expect(screen.getByRole('link', { name: /Alpha Two/ })).toHaveAttribute('aria-current', 'page');
@@ -47,7 +47,7 @@ describe('CountiesShell', () => {
     expect(screen.getByTestId('detail').parentElement!.className).not.toContain('max-[719px]:hidden');
     segment = null;
     rerender(<CountiesShell counties={counties}><div data-testid="detail">detail</div></CountiesShell>);
-    expect(screen.getByTestId('detail').parentElement!.className).toContain('max-[719px]:hidden');
+    expect(screen.getByTestId('detail').parentElement!.className).not.toContain('max-[719px]:hidden');
   });
 });
 

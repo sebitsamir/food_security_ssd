@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 from starlette.middleware.gzip import GZipMiddleware
 
-from app.api.routes import counties, competition, forecasts, geo, health, predictions
+from app.api.routes import competition, counties, forecasts, geo, health, predictions
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
