@@ -20,23 +20,35 @@ export const viewport: Viewport = { themeColor: '#08111A', viewportFit: 'cover',
 // Runs before first paint so the page never flashes the wrong theme.
 const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='light'?'#F2F4F6':'#08111A')}catch(e){document.documentElement.dataset.theme='dark'}})()`;
 
-// The shell must render even when the data service is down, so these never throw.
-const safe = async <T,>(p: Promise<T>): Promise<T | null> => p.catch(() => null);
+// Keep navigation available when metadata is temporarily unavailable.
+const safe = async <T,>(p: Promise<T>, label: string): Promise<T | null> => {
+  try {
+    return await p;
+  } catch (error) {
+    console.error(`Unable to load ${label} for the application shell.`, error);
+    return null;
+  }
+};
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [meta, model] = await Promise.all([safe(getGeoMeta()), safe(getModel())]);
-  const notice = meta?.synthetic
-    ? 'Development data: placeholder boundaries. Not for real decisions.'
-    : model?.synthetic
-      ? 'Development data: synthetic model scores. Boundaries are real; not for real decisions.'
-      : null;
+  const [meta, model] = await Promise.all([
+    safe(getGeoMeta(), 'geographic metadata'),
+    safe(getModel(), 'model metadata'),
+  ]);
+  const notice = !meta || !model
+    ? 'Live data is temporarily unavailable.'
+    : meta.synthetic
+      ? 'Development data: placeholder boundaries. Not for real decisions.'
+      : model.synthetic
+        ? 'Development data: synthetic model scores. Boundaries are real; not for real decisions.'
+        : null;
 
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className={`${GeistSans.className} min-h-dvh text-[15px] leading-[1.55]`}>
+      <body className={`${GeistSans.className} flex min-h-dvh flex-col text-[15px] leading-[1.55]`}>
         <ToastProvider>
           <a href="#main" className="absolute -top-16 left-3 z-[100] rounded-lg bg-btn px-3.5 py-2.5 text-btn-tx focus:top-3">Skip to content</a>
           <TopBar />
@@ -45,7 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {notice}
             </p>
           )}
-          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1360px] px-[max(1.25rem,env(safe-area-inset-left))] pb-10 pt-7 outline-none lg:px-8 lg:pb-12 lg:pt-11">
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1360px] flex-1 px-[max(1.25rem,env(safe-area-inset-left))] pb-10 pt-7 outline-none lg:px-8 lg:pb-12 lg:pt-11">
             {children}
           </main>
           <Footer meta={meta} />

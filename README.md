@@ -168,6 +168,12 @@ as inverted shapes), and tested.
 
 Errors are `application/problem+json` carrying a `request_id` that matches the server log line.
 
+The homepage and county directory resolve the latest period from this endpoint on each dynamic
+request; they do not bake a reporting period into the frontend. Period and forecast responses use
+60-second revalidation with stale-while-revalidate up to 5 minutes, so a new publication is picked
+up automatically as the cache refreshes. An absent period keeps the geography-only experience in
+place; API and schema errors remain errors and are not treated as an empty forecast.
+
 ## Deploy (production) — no Docker required
 
 Production refuses SQLite, synthetic boundaries, and synthetic models. Boundaries in this repo are already non-synthetic. You supply **PostgreSQL** (any install you can reach) and the **real model**. Docker is optional and not needed on Windows.
@@ -239,16 +245,24 @@ Only if you use Docker elsewhere: `docker-compose.prod.yml` and `make up-prod`. 
 
 | Check | Result when this was built |
 |---|---|
-| Backend | 106 tests, ruff, ruff format, strict mypy |
-| Frontend | 118 tests, eslint, strict TypeScript, production `next build` |
-| Browser walkthrough (`scripts/e2e_smoke.py`) | 89 checks against the running stack: every screen and feature, real PDF/CSV downloads, no console errors, no horizontal overflow at 8 widths from 320 to 1920px, theme persistence, phone list/detail flow |
+| Backend | 116 tests, ruff, ruff format, strict mypy |
+| Frontend | 131 tests, ESLint, strict TypeScript, production `next build`, map/logo geometry check |
+| Browser walkthrough (`scripts/e2e_smoke.py`) | Runs in GitHub Actions against an isolated SQLite development stack. |
 
 Run them: `make test lint`, then with the stack running, `make e2e`.
+
+### GitHub Actions
+
+`.github/workflows/ci.yml` runs on every branch push, pull request, and manual dispatch. It checks backend formatting, types and tests; checks the frontend including the state-derived logo geometry; runs the browser smoke walk-through; and builds both Docker images. Production deployment is not configured because this repository has no selected hosting target or deployment credentials.
+
+### Vercel frontend deployment
+
+Vercel hosts the Next.js frontend only; it does not start the FastAPI service or its database. The production API default is `https://food-security-ssd.onrender.com`; set `API_URL` in Vercel Production only if you use a different backend origin. The backend must have PostgreSQL, real boundaries, an active production model, and published forecast records. Check `/readyz` before release. An API can be healthy while showing no risk colors if it has no published forecast periods.
 
 ## Known limits (read before launch)
 
 - **Not verified on Windows:** everything was built and tested on Linux. `dev.ps1` and `build_geo.ps1` were reviewed carefully but never run on a Windows machine. If a step fails, the manual commands above are the fallback, and the Python and Node code itself avoids OS-specific behaviour (UTF-8 is explicit everywhere, BOM-prefixed files load).
-- **Not verified here:** Docker builds, the GitHub Actions workflow, and PostgreSQL itself (all tests and the browser run used SQLite). SQLAlchemy and Alembic are portable and the migrations use standard types, but run `make up` and the CI once before relying on them.
+- **Not verified here:** Docker builds, a remote GitHub Actions run, or PostgreSQL. Local backend tests use SQLite; the workflow builds Docker images and uses an isolated SQLite database for its browser walkthrough.
 - **Authentication, a CDN and a Content-Security-Policy are not included.** Add a CSP once you decide how to handle the inline theme script (nonce or hash). Put the API behind your gateway.
 - **Boundaries are sensitive and some are disputed.** Keep the attribution footer and consider a visible "boundaries are indicative" note.
 - A streamed Next.js error screen returns HTTP 200. Monitor the API directly and add a synthetic check for the page.

@@ -19,6 +19,15 @@ describe('SouthSudanMap', () => {
     setup();
     expect(screen.getAllByRole('button')).toHaveLength(3);
     expect(screen.getByRole('button', { name: 'Gamma, 92.0%, High modeled risk' })).toBeInTheDocument();
+    expect(screen.getByTestId('area-S3').querySelector('path')).toHaveAttribute('fill', '#C94B4B');
+  });
+  it('colors each state from its current probability band', () => {
+    setup({ values: { S1: 0.6, S2: 0.35, S3: 0.92 } });
+    expect(screen.getByTestId('area-S1').querySelector('path')).toHaveAttribute('fill', '#D97745');
+    expect(screen.getByTestId('area-S2').querySelector('path')).toHaveAttribute('fill', '#D6A83A');
+    expect(screen.getByTestId('area-S3').querySelector('path')).toHaveAttribute('fill', '#C94B4B');
+    expect(screen.getByTestId('area-S1').querySelectorAll('path')[1]?.getAttribute('fill')).toMatch(/^url\(#.+-dots\)$/);
+    expect(screen.getByTestId('area-S3').querySelectorAll('path')[1]?.getAttribute('fill')).toMatch(/^url\(#.+-hatch\)$/);
   });
   it('is a single tab stop (roving tabindex)', () => {
     setup();
@@ -54,6 +63,26 @@ describe('SouthSudanMap', () => {
     expect(screen.getByRole('button', { name: 'Beta, no data' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Gamma, no data' })).toBeInTheDocument();
   });
+  it('keeps geographic boundaries visible and the selected outline restrained without risk data', () => {
+    setup({ values: {}, selected: 'S1' });
+    const paths = screen.getByTestId('area-S1').querySelectorAll('path');
+    expect(paths[0]).toHaveAttribute('fill', 'var(--map-neutral)');
+    expect(paths[0]).toHaveClass('stroke-surface');
+    expect(paths[1]).toHaveClass('stroke-info');
+  });
+  it('hides the risk legend when no displayed area has a usable risk value', () => {
+    setup({ values: { OUTSIDE_MAP: 0.8 } });
+    expect(screen.queryByRole('list', { name: 'Legend' })).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Geographic map of South Sudan; forecast data unavailable' })).toBeInTheDocument();
+  });
+  it('shows a geographic summary when the selected state has no forecast', async () => {
+    const user = userEvent.setup();
+    render(<StateExplorer layout="split" states={states} stateRisk={{}} counties={[]} riskAvailable={false} />);
+    expect(screen.getByRole('complementary', { name: 'Alpha geographic summary' })).toHaveTextContent('No forecast has been published');
+    await user.click(screen.getByTestId('area-S2'));
+    expect(screen.getByRole('complementary', { name: 'Beta geographic summary' })).toBeInTheDocument();
+    expect(screen.queryByText(/All \d+ counties/)).not.toBeInTheDocument();
+  });
   it('offers a screen-reader table of every area', () => {
     setup();
     const table = screen.getByRole('table');
@@ -62,7 +91,11 @@ describe('SouthSudanMap', () => {
   });
   it('hides labels in dense mode and lists every band in the legend', () => {
     setup({ labels: 'none' });
-    expect(document.querySelectorAll('svg text')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-testid^="area-"] text')).toHaveLength(0);
+    expect(document.querySelector('svg')).toHaveTextContent(/\d+°E/);
+    expect(document.querySelector('svg')).toHaveTextContent(/\d+°N/);
+    expect(document.querySelector('svg')).toHaveTextContent('N');
+    expect(document.querySelector('svg')).toHaveTextContent('S');
     expect(within(screen.getByRole('list', { name: 'Legend' })).getAllByRole('listitem')).toHaveLength(4);
   });
 });

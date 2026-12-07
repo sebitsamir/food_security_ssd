@@ -1,10 +1,11 @@
-import { geoGraticule, geoMercator, geoPath } from 'd3-geo';
+import { geoBounds, geoGraticule, geoMercator, geoPath } from 'd3-geo';
 import type { AreaCollection, AreaFeature } from '../schemas';
 
 export const VIEW = { width: 800, height: 585, pad: 24 } as const;
 
 export type Shape = { id: string; name: string; d: string; cx: number; cy: number };
-export type MapModel = { shapes: Shape[]; grid: string };
+export type CoordinateLabel = { text: string; x: number; y: number; axis: 'longitude' | 'latitude' };
+export type MapModel = { shapes: Shape[]; grid: string; coordinates: CoordinateLabel[] };
 
 type Ring = number[][];
 
@@ -54,8 +55,22 @@ export function buildMapModel(input: AreaCollection, view = VIEW): MapModel {
     if (!d || !Number.isFinite(cx) || !Number.isFinite(cy)) continue; // skip degenerate shapes
     shapes.push({ id: f.properties.pcode, name: f.properties.name, d, cx, cy });
   }
-  const grid = path(geoGraticule().step([2, 2]).extent([[22, 2], [38, 14]])()) ?? '';
-  return { shapes, grid };
+  const [[west, south], [east, north]] = geoBounds(areas as Parameters<typeof geoBounds>[0]);
+  const gridWest = Math.floor(west / 2) * 2;
+  const gridSouth = Math.floor(south / 2) * 2;
+  const gridEast = Math.ceil(east / 2) * 2;
+  const gridNorth = Math.ceil(north / 2) * 2;
+  const grid = path(geoGraticule().step([2, 2]).extent([[gridWest, gridSouth], [gridEast, gridNorth]])()) ?? '';
+  const coordinates: CoordinateLabel[] = [];
+  for (let longitude = Math.ceil(west / 2) * 2; longitude <= east; longitude += 2) {
+    const point = projection([longitude, north]);
+    if (point) coordinates.push({ text: `${longitude}°E`, x: point[0], y: 15, axis: 'longitude' });
+  }
+  for (let latitude = Math.ceil(south / 2) * 2; latitude <= north; latitude += 2) {
+    const point = projection([west, latitude]);
+    if (point) coordinates.push({ text: `${latitude}°N`, x: 8, y: point[1], axis: 'latitude' });
+  }
+  return { shapes, grid, coordinates };
 }
 
 export type Direction = 'left' | 'right' | 'up' | 'down';

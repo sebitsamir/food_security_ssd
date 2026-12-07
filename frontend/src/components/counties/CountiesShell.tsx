@@ -17,7 +17,8 @@ import type { CountyRecord } from '@/lib/schemas';
  * side by side.
  */
 export function CountiesShell({ counties, children }: { counties: CountyRecord[]; children: ReactNode }) {
-  const selected = useSelectedLayoutSegment();
+  const routeSelected = useSelectedLayoutSegment();
+  const selected = routeSelected ?? [...counties].sort((a, b) => b.probability - a.probability)[0]?.pcode ?? null;
   const [q, setQ] = useState('');
   const [state, setState] = useState('');
   const [sort, setSort] = useState<'p' | 'a'>('p');
@@ -45,10 +46,11 @@ export function CountiesShell({ counties, children }: { counties: CountyRecord[]
   }, [selected]);
 
   return (
-    <div className="grid gap-5 min-[720px]:grid-cols-[minmax(260px,340px)_minmax(0,1fr)] min-[720px]:items-start">
+    <>
+      <div className="grid gap-5 min-[720px]:grid-cols-[minmax(260px,340px)_minmax(0,1fr)] min-[720px]:items-start">
       <Panel
         aria-label="County list"
-        className={cx('flex flex-col overflow-hidden !p-0 min-[720px]:sticky min-[720px]:top-[88px] min-[720px]:max-h-[calc(100dvh-112px)]', selected && 'max-[719px]:hidden')}
+        className={cx('flex flex-col overflow-hidden !p-0 min-[720px]:sticky min-[720px]:top-[88px] min-[720px]:max-h-[calc(100dvh-112px)]', routeSelected && 'max-[719px]:hidden')}
       >
         <div className="grid gap-3 border-b border-line p-4">
           <SearchInput placeholder="Search county" aria-label="Search county" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -67,7 +69,7 @@ export function CountiesShell({ counties, children }: { counties: CountyRecord[]
                 <Link
                   href={`/counties/${c.pcode}`}
                   aria-current={current ? 'page' : undefined}
-                  className={cx('relative grid min-h-16 grid-cols-[1fr_auto] items-center gap-3 px-[18px] py-3.5 hover:bg-elev/60 focus-visible:-outline-offset-2', current && 'bg-elev before:absolute before:inset-y-2.5 before:left-0 before:w-[3px] before:rounded-r before:bg-tx')}
+                  className={cx('relative grid min-h-16 grid-cols-[1fr_auto] items-center gap-3 px-[18px] py-3.5 transition-colors hover:bg-elev/60 focus-visible:-outline-offset-2', current && 'bg-elev before:absolute before:inset-y-2.5 before:left-0 before:w-[3px] before:rounded-r before:bg-tx')}
                 >
                   <span><span className="block font-medium">{c.name}</span><small className="block text-[13px] text-tx3">{c.state_name}</small></span>
                   <span className="inline-flex items-center gap-2.5 font-medium tabular-nums">{formatPct(c.probability)}{band && <SignalBars n={band.n} color={band.color} />}</span>
@@ -79,7 +81,8 @@ export function CountiesShell({ counties, children }: { counties: CountyRecord[]
           )}
         </ul>
       </Panel>
-      <div className={cx(!selected && 'max-[719px]:hidden')}>{children}</div>
-    </div>
+      <div>{children}</div>
+      </div>
+    </>
   );
 }

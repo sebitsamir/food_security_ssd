@@ -24,8 +24,13 @@ type Props = {
 const ARROWS: Record<string, Direction> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 
 export function SouthSudanMap({
-  areas, values, selected = null, onSelect, labels = 'name-value',
-  ariaLabel = 'Map of South Sudan coloured by modeled risk', className,
+  areas,
+  values,
+  selected = null,
+  onSelect,
+  labels = 'name-value',
+  ariaLabel,
+  className = '',
 }: Props) {
   const uid = useId().replace(/:/g, '');
   const box = useRef<HTMLDivElement>(null);
@@ -33,7 +38,7 @@ export function SouthSudanMap({
   const [tip, setTip] = useState<{ x: number; y: number; id: string } | null>(null);
   const [active, setActive] = useState<string | null>(null);
 
-  const { shapes, grid } = useMemo(() => buildMapModel(areas), [areas]);
+  const { shapes, grid, coordinates } = useMemo(() => buildMapModel(areas), [areas]);
   const byId = useMemo(() => new Map(shapes.map((s) => [s.id, s])), [shapes]);
   // The selected shape is drawn last so its outline sits above its neighbours.
   const ordered = useMemo(() => [...shapes].sort((a, b) => Number(a.id === selected) - Number(b.id === selected)), [shapes, selected]);
@@ -63,6 +68,13 @@ export function SouthSudanMap({
 
   const hovered = tip ? byId.get(tip.id) : undefined;
   const hv = hovered ? values[hovered.id] : undefined;
+  const hasRiskValues = shapes.some((shape) => bandFor(values[shape.id]) !== null);
+
+  const mapLabel =
+    ariaLabel ??
+    (hasRiskValues
+      ? 'Map of South Sudan coloured by modeled risk'
+      : 'Geographic map of South Sudan; forecast data unavailable');
 
   return (
     <div ref={box} className={cx('relative overflow-hidden rounded-[20px] border border-line bg-surface shadow-[var(--sh)] sm:rounded-[26px]', className)}>
@@ -70,7 +82,7 @@ export function SouthSudanMap({
         viewBox={`0 0 ${VIEW.width} ${VIEW.height}`}
         className="block h-auto w-full overflow-visible motion-safe:animate-[map-in_450ms_ease-out]"
         role="group"
-        aria-label={ariaLabel}
+        aria-label={mapLabel}
       >
         <defs>
           <pattern id={`${uid}-hatch`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -79,8 +91,25 @@ export function SouthSudanMap({
           <pattern id={`${uid}-dots`} width="8" height="8" patternUnits="userSpaceOnUse">
             <circle cx="4" cy="4" r="1.4" fill="#08111A" fillOpacity=".42" />
           </pattern>
+          <pattern id={`${uid}-soil`} width="23" height="19" patternUnits="userSpaceOnUse">
+            <path d="M-2 5c4-3 7-2 10-.2s6 2.5 10-.2 5-2.5 8-.3M-3 15c4-2.7 7-2 10 0s6 2.4 10-.1 6-2.2 9 .2" fill="none" stroke="var(--tx)" strokeOpacity=".09" strokeWidth=".8" />
+            <path d="M4 9l2-.5M17 18l1.7-.5M20 9l1.4-.4" fill="none" stroke="var(--tx)" strokeOpacity=".1" strokeWidth=".65" strokeLinecap="round" />
+          </pattern>
         </defs>
         <path d={grid} fill="none" className="stroke-line" strokeWidth={1} opacity={0.7} />
+        <g aria-label="Map coordinates" className="fill-tx3" fontSize={10} fontWeight={600} letterSpacing=".02em" paintOrder="stroke" stroke="var(--bg)" strokeWidth={3} strokeLinejoin="round">
+          {coordinates.map((coordinate) => (
+            <text
+              key={`${coordinate.axis}-${coordinate.text}`}
+              x={coordinate.x}
+              y={coordinate.y}
+              textAnchor={coordinate.axis === 'longitude' ? 'middle' : 'start'}
+              dominantBaseline={coordinate.axis === 'latitude' ? 'middle' : 'auto'}
+            >{coordinate.text}</text>
+          ))}
+          <text x={VIEW.width - 14} y={16} textAnchor="middle" aria-label="North">N</text>
+          <text x={VIEW.width - 14} y={VIEW.height - 8} textAnchor="middle" aria-label="South">S</text>
+        </g>
 
         {ordered.map((s) => {
           const p = values[s.id];
@@ -105,7 +134,7 @@ export function SouthSudanMap({
             >
               <path
                 d={s.d}
-                fill={band ? band.color : 'var(--elev)'}
+                fill={band ? band.color : 'var(--map-neutral)'}
                 fillOpacity={selected && !isSel ? 0.8 : 0.94}
                 className="stroke-surface transition-[fill-opacity] hover:brightness-110"
                 strokeWidth={2.4}
@@ -116,18 +145,19 @@ export function SouthSudanMap({
               <path
                 d={s.d}
                 fill="none"
-                className={cx('edge', isSel ? 'stroke-tx' : 'stroke-transparent')}
-                strokeWidth={isSel ? 3 : 0}
+                className={cx('edge', isSel ? 'stroke-info' : 'stroke-transparent')}
+                strokeWidth={isSel ? 2.5 : 0}
                 strokeLinejoin="round"
                 pointerEvents="none"
                 vectorEffect="non-scaling-stroke"
               />
-              {labels !== 'none' && band && (
+              {!band && <path d={s.d} fill={`url(#${uid}-soil)`} pointerEvents="none" />}
+              {labels !== 'none' && (band || labels === 'name-value') && (
                 <g pointerEvents="none" textAnchor="middle" fill="#fff" stroke="rgba(8,17,26,.7)" strokeLinejoin="round" style={{ paintOrder: 'stroke' }}>
                   {labels === 'name-value' && (
-                    <text x={s.cx} y={s.cy - 7} fontSize={11.5} fontWeight={500} strokeWidth={3.5} className="max-sm:hidden">{shortName(s.name)}</text>
+                    <text x={s.cx} y={band ? s.cy - 7 : s.cy + 4} fontSize={11.5} fontWeight={600} strokeWidth={3.5} className="max-[520px]:text-[17px]">{shortName(s.name)}</text>
                   )}
-                  <text x={s.cx} y={s.cy + 14} fontSize={18} fontWeight={600} strokeWidth={4} className="max-sm:text-[26px]">{Math.round((p as number) * 100)}%</text>
+                  {band && <text x={s.cx} y={s.cy + 14} fontSize={18} fontWeight={600} strokeWidth={4} className="max-[520px]:hidden">{Math.round((p as number) * 100)}%</text>}
                 </g>
               )}
             </g>
@@ -135,17 +165,19 @@ export function SouthSudanMap({
         })}
       </svg>
 
-      <ul aria-label="Legend" className="absolute left-4 top-4 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-tx2 max-sm:static max-sm:border-t max-sm:border-line max-sm:p-4">
-        {BANDS.map((b) => (
-          <li key={b.key} className="inline-flex items-center gap-2 whitespace-nowrap">
-            <svg viewBox="0 0 14 14" aria-hidden="true" className="size-3.5 rounded-[4px]">
-              <rect width="14" height="14" fill={b.color} />
-              {b.pattern && <rect width="14" height="14" fill={`url(#${uid}-${b.pattern})`} />}
-            </svg>
-            {b.label} {b.range}
-          </li>
-        ))}
-      </ul>
+      {hasRiskValues && (
+        <ul aria-label="Legend" className="absolute left-4 top-4 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-tx2 max-sm:static max-sm:border-t max-sm:border-line max-sm:p-4">
+          {BANDS.map((b) => (
+            <li key={b.key} className="inline-flex items-center gap-2 whitespace-nowrap">
+              <svg viewBox="0 0 14 14" aria-hidden="true" className="size-3.5 rounded-[4px]">
+                <rect width="14" height="14" fill={b.color} />
+                {b.pattern && <rect width="14" height="14" fill={`url(#${uid}-${b.pattern})`} />}
+              </svg>
+              {b.label} {b.range}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {hovered && tip && (
         <div
@@ -160,7 +192,11 @@ export function SouthSudanMap({
 
       {/* Screen-reader alternative to the map */}
       <table className="sr-only">
-        <caption>Modeled risk by area</caption>
+        <caption>
+          {hasRiskValues
+            ? 'Modeled risk by area'
+            : 'Geographic areas; forecast data unavailable'}
+        </caption>
         <thead><tr><th>Area</th><th>Probability</th><th>Band</th></tr></thead>
         <tbody>
           {shapes.map((s) => {

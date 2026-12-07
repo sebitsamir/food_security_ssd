@@ -9,6 +9,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "check:brand": "node scripts/check-brand-geometry.mjs",
+    "sync:brand": "node scripts/check-brand-geometry.mjs --write",
     "test:watch": "vitest"
   },
   "dependencies": {

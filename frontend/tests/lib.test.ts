@@ -83,7 +83,7 @@ describe('predict form', () => {
   });
   it.each([
     [{ population: '0' }, 'population'], [{ population: '1.5' }, 'population'], [{ year: '95' }, 'year'],
-    [{ pct: '101' }, 'pct'], [{ pct: '' }, 'pct'], [{ production: '-1' }, 'production'], [{ gap: 'abc' }, 'gap'],
+    [{ pct: '101' }, 'pct'], [{ pct: '' }, 'pct'], [{ production: '-1' }, 'production'], [{ production: '1000000001' }, 'production'], [{ gap: 'abc' }, 'gap'], [{ gap: '1000000001' }, 'gap'],
   ])('rejects %j', (over, field) => {
     const r = parseForm({ ...base, ...over });
     expect(!r.ok && r.errors[field as 'population']).toBeTruthy();

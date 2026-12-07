@@ -1,9 +1,8 @@
-
 import csv
 from pathlib import Path
 
-from app.core.errors import ProblemError
 from app.core.config import Settings
+from app.core.errors import ProblemError
 from app.schemas.competition import (
     CompetitionPrediction,
     CompetitionPredictionsResponse,

@@ -33,7 +33,13 @@ async function requestPrediction(payload: unknown): Promise<PredictionResponse> 
   if (res.status === 429) throw new Error(`Too many requests. Please try again in ${res.headers.get('retry-after') ?? 'a few'} seconds.`);
   if (res.status === 503) throw new Error('The prediction service is not available right now.');
   if (!res.ok) throw new Error('The prediction could not be completed. Please check the inputs and try again.');
-  const parsed = PredictionResponseSchema.safeParse(await res.json());
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch {
+    throw new Error('The prediction service returned an unreadable response. Please try again.');
+  }
+  const parsed = PredictionResponseSchema.safeParse(body);
   if (!parsed.success) throw new Error('The service returned an unexpected response.');
   return parsed.data;
 }
